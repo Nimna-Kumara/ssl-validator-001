@@ -154,6 +154,7 @@
             border-radius: 999px;
             font-size: 12px; font-weight: 700;
         }
+        td.dash { color: #b5b2c8; }
         #tableStatus { padding: 28px; text-align: center; color: #6b6880; font-size: 14px; }
         #tableStatus:empty { display: none; }
 
@@ -248,6 +249,8 @@
         not_yet: { label: 'Not Yet', bg: '#FFF700', color: '#3a3600' }
     };
 
+    const ERROR_BADGE = { label: 'Error', bg: '#F7022A', color: '#ffffff' };
+
     // "86 days, 10 hours, 5 minutes, 3 seconds"  ->  "86 days, 10 hours"
     function formatDuration(text) {
         const m = /(\d+)\s*days?,\s*(\d+)\s*hours?/i.exec(text || '');
@@ -269,39 +272,53 @@
         const status = document.getElementById('tableStatus');
         body.innerHTML = '';
 
-        // keep rows without errors, and skip ones not checked yet (no validity)
-        const rows = records.filter(r => Number(r.is_error) === 0 && r.validity);
+        // show every record; failed or unchecked rows get dashes and an "Error" badge
+if (!records.length) {
+    status.textContent = 'No records to show yet.';
+    return;
+}
+status.textContent = '';
 
-        if (!rows.length) {
-            status.textContent = 'No records to show yet.';
-            return;
-        }
-        status.textContent = '';
+records.forEach(r => {
+    const failed = Number(r.is_error) === 1 || !r.validity;
+    const tr = document.createElement('tr');
 
-        rows.forEach(r => {
-            const tr = document.createElement('tr');
-            cell(tr, r.domain, 'domain');
-            cell(tr, r.subject);
-            cell(tr, r.not_before);
-            cell(tr, r.not_after);
+    cell(tr, r.domain, 'domain');
 
-            const v = VALIDITY[r.validity];
-            const vt = document.createElement('td');
-            if (v) {
-                const badge = document.createElement('span');
-                badge.className = 'badge';
-                badge.textContent = v.label;
-                badge.style.background = v.bg;
-                badge.style.color = v.color;
-                vt.appendChild(badge);
-            } else {
-                vt.textContent = r.validity;
-            }
-            tr.appendChild(vt);
+    if (failed) {
+        cell(tr, '-', 'dash');   // Subject
+        cell(tr, '-', 'dash');   // Not Before
+        cell(tr, '-', 'dash');   // Not After
+    } else {
+        cell(tr, r.subject);
+        cell(tr, r.not_before);
+        cell(tr, r.not_after);
+    }
 
-            cell(tr, formatDuration(r.duration));
-            body.appendChild(tr);
-        });
+    // Validity
+    const v = failed ? ERROR_BADGE : VALIDITY[r.validity];
+    const vt = document.createElement('td');
+    if (v) {
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = v.label;
+        badge.style.background = v.bg;
+        badge.style.color = v.color;
+        vt.appendChild(badge);
+    } else {
+        vt.textContent = r.validity;
+    }
+    tr.appendChild(vt);
+
+    // Duration
+    if (failed) {
+        cell(tr, '-', 'dash');
+    } else {
+        cell(tr, formatDuration(r.duration));
+    }
+
+    body.appendChild(tr);
+});
     }
 
     async function loadRecords() {
