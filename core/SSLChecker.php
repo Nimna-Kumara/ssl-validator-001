@@ -1,0 +1,100 @@
+<?php
+
+class SSLChecker {
+
+    private string $domain;
+    private array $params;
+
+    public function __construct(string $domain = "sci.pdn.ac.lk"){
+        $this->domain = $domain;
+        $this->params = $this->getParams($this->domain);
+    }
+
+    public function getParams() {
+        // 1. Configure SSL context
+        $context = stream_context_create([
+            'ssl' => [
+                'capture_peer_cert' => true,
+                'capture_peer_cert_chain' => true,
+
+                'verify_peer' => false,
+                'verify_peer_name' => false,
+
+                'SNI_enabled' => true,
+                'peer_name' => $this->domain
+            ]
+        ]);
+
+        // 2. Establish SSL connection
+        $socket = stream_socket_client(
+            "ssl://{$this->domain}:443",
+            $errno,
+            $errstr,
+            30,
+            STREAM_CLIENT_CONNECT,
+            $context
+        );
+
+        if (!$socket) {
+        throw new RuntimeException("Connection failed: $errstr ($errno)");
+        }
+
+        // 3. Get all SSL context parameters
+        $params = stream_context_get_params($socket);
+
+        fclose($socket);
+
+        return $params;
+    }
+
+
+    public function getServerCertificate(): array{
+        $peerCertificate = $this->params['options']['ssl']['peer_certificate'];
+        $serverCertificate = openssl_x509_parse($peerCertificate);
+        return $serverCertificate;
+    }
+
+
+    public function getChain(): array {
+        $peerCertificateChain = $this->params['options']['ssl']['peer_certificate_chain'];
+        $certificateChain = [];
+
+        foreach($peerCertificateChain as $cert){
+            $info = openssl_x509_parse($cert);
+            $certificateChain[] = $info;
+        }
+        return $certificateChain;
+    }
+
+    public function getSubjects(){
+        $peerCertificateChain = $this->params['options']['ssl']['peer_certificate_chain'];
+        $subjects = [];
+
+        foreach($peerCertificateChain as $cert){
+            $info = openssl_x509_parse($cert);
+            $subject = [];
+            $subject['country'] = $info['subject']['C'];
+            $subject['organization'] = $info['subject']['O'];
+            $subject['commonName'] = $info['subject']['CN'];
+            $subjects[] = $subject;
+        }
+        return $subjects;
+    }
+
+}
+
+// $c = new SSLChecker("vet-temp.pdn.ac.lk");
+// $params = $c->getParams();
+
+// foreach($params['options']['ssl']['peer_certificate_chain'] as $certificate ){
+//     echo "-------------------------------";
+//     $info = openssl_x509_parse($certificate);
+//     print_r($info['subject']);
+// }
+
+// $cert= $params['options']['ssl']['peer_certificate'];
+// $certInfo = openssl_x509_parse($cert);
+// print_r($certInfo);
+
+
+?>
