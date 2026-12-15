@@ -50,6 +50,65 @@ class CRUD {
         return $subject ?: null;
     }
 
+    function insertCertificate(array $certificate): int{
+        $sql = "INSERT INTO certificates
+                (serialNumberHex, subject_id, issuer_id, version, not_before, not_after)
+                VALUES
+                (:serialNumberHex, :subject_id, :issuer_id, :version, :not_before, :not_after)";
+
+        $stmt = $this->db->prepare($sql);
+
+        print_r($certificate);
+
+        $stmt->execute([
+            ':serialNumberHex' => $certificate['serialNumberHex'],
+            ':subject_id'      => $certificate['subject_id'],
+            ':issuer_id'       => $certificate['issuer_id'],
+            ':version'         => $certificate['version'],
+            ':not_before'      => $certificate['not_before'],
+            ':not_after'       => $certificate['not_after']
+        ]);
+
+        return (int) $this->db->lastInsertId();
+    }
+
+
+    function findCertificateBySerialNumber(string $serialNumberHex): ?array{
+        $sql = "SELECT * FROM certificates
+                WHERE serialNumberHex = :serialNumberHex
+                LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+
+        $stmt->execute([
+            ':serialNumberHex' => $serialNumberHex
+        ]);
+
+        $certificate = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $certificate ?: null;
+    }
+
+    function updateCertificateBySerialNumber(string $serialNumberHex, array $certificate): bool{
+        $sql = "UPDATE certificates SET
+                    subject_id = :subject_id,
+                    issuer_id = :issuer_id,
+                    version = :version,
+                    not_before = :not_before,
+                    not_after = :not_after
+                WHERE serialNumberHex = :serialNumberHex";
+
+        $stmt = $this->db->prepare($sql);
+
+        return $stmt->execute([
+            ':subject_id'      => $certificate['subject_id'],
+            ':issuer_id'       => $certificate['issuer_id'],
+            ':version'         => $certificate['version'],
+            ':not_before'      => $certificate['not_before'],
+            ':not_after'       => $certificate['not_after'],
+            ':serialNumberHex' => $serialNumberHex
+        ]);
+    }
 
 }
 

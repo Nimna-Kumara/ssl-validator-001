@@ -11,50 +11,94 @@ class System {
         $this->db = new CRUD();
     }
 
-    public function printAllDomains(){
-        $doms = $this->db->getAllDomains();
-        print_r($doms);
-    }
+    public function prepareCertificateData(array $certInfo): array{
+        // Extract Subject Common Name
+        $subjectCN = $certInfo['subject']['CN'] ?? null;
 
-    public function refresh() {
+        // Extract Issuer Common Name
+        $issuerCN = $certInfo['issuer']['CN'] ?? null;
 
-        $domains = $this->db->getAllDomains();
-        foreach($domains as $domain){
-            $sslChecker = new SSLChecker($domain);
-            try {
-                $params = $sslChecker->getParams();
-                print_r($params);
-            }
-            catch (RuntimeException $e) {
-                //echo $e->getMessage();
-            }
-            
+        // Find subject and issuer IDs
+        $subject = $subjectCN
+            ? $this->db->findSubjectByCommonName($subjectCN)
+            : null;
+
+        $issuer = $issuerCN
+            ? $this->db->findSubjectByCommonName($issuerCN)
+            : null;
+
+        // Extract Subject Alternative Names
+        $san = [];
+
+        $sanString = $certInfo['extensions']['subjectAltName'] ?? '';
+
+        if (!empty($sanString)) {
+            preg_match_all('/DNS:([^,\s]+)/', $sanString, $matches);
+            $san = $matches[1];
         }
+
+        return [
+            'serialNumberHex' => $certInfo['serialNumberHex'] ?? null,
+
+            'subject_id' => $subject['id'] ?? null,
+
+            'issuer_id' => $issuer['id'] ?? null,
+
+            'version' => $certInfo['version'] ?? null,
+
+            'not_before' => isset($certInfo['validFrom_time_t'])
+                ? gmdate('Y-m-d H:i:s', $certInfo['validFrom_time_t'])
+                : null,
+
+            'not_after' => isset($certInfo['validTo_time_t'])
+                ? gmdate('Y-m-d H:i:s', $certInfo['validTo_time_t'])
+                : null,
+
+            'subjectAlternativeName' => $san
+        ];
     }
 
-    public function getChain(){
-        $sslChecker = new SSLChecker("sci.pdn.ac.lk");
-        $chain = $sslChecker-> getSubjects();
 
-        print_r($chain);
-    }
-
-    public function getSubjects(){
-        $sslChecker = new SSLChecker("sciims.pdn.ac.lk");
+    public function handleSubject(SSLChecker $sslChecker){
         $subjects = $sslChecker->getSubjects();
-
         foreach($subjects as $subject){
             $exist = $this->db->findSubjectByCommonName($subject['commonName']);
             if (!$exist){
                 $this->db->insertSubject($subject);
             }
         }
-        print_r($subjects);
+    }
+
+    public function handleCertificate(SSLChecker $sslChecker){
+        $certificateChain = $sslChecker->getCertificateChain();
+        foreach($certificateChain as $certificate){
+            $exist = $this->db->findCertificateBySerialNumber($certificate['serialNumberHex']);
+            $certificateObj = $this->prepareCertificateData($certificate);
+            if($exist){  
+                $this->db->updateCertificateBySerialNumber($certificateObj['serialNumberHex'], $certificateObj);
+            }
+            else {
+                $this->db->insertCertificate($certificateObj);
+            }
+        } 
+    }
+
+    public function refreshDB(){
+
+        $domains = $this->db->getAllDomains();
+
+        foreach($domains as $domain){
+            $sslChecker = new SSLChecker($domain);
+            $this->handleSubject($sslChecker);
+            $this->handleCertificate($sslChecker);
+
+        }
+        print_r($domains);
     }
 
 }
 
 $app = new System();
-$app->getSubjects();
+$app->refreshDB();
 
 ?>

@@ -55,7 +55,7 @@ class SSLChecker {
     }
 
 
-    public function getChain(): array {
+    public function getCertificateChain(): array {
         $peerCertificateChain = $this->params['options']['ssl']['peer_certificate_chain'];
         $certificateChain = [];
 
@@ -80,6 +80,12 @@ class SSLChecker {
         }
         return $subjects;
     }
+
+    
+    public function mannageCertificate(array $domain){
+
+
+    } 
 
 }
 
