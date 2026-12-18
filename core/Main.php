@@ -89,8 +89,26 @@ class System {
     }
 
 
-    public function handleSANs(){
-        
+    public function getSubjectAlternativeNames(array $certificate): array
+    {
+        $sanString = $certificate['extensions']['subjectAltName'] ?? '';
+
+        if (empty($sanString)) {
+            return [];
+        }
+        // Extract DNS names
+        preg_match_all('/DNS:([^,\s]+)/', $sanString, $matches);
+
+        return $matches[1] ?? [];
+    }
+
+    public function handleSANs(array $sans, int $certId) {
+        foreach($sans as $san){
+            $exist = $this->db->findSANByCertIdAndName($certId, $san);
+            if(!$exist) {
+                $this->db->insertSAN($certId, $san);
+            }
+        }
     }
 
     public function handleCertificate(SSLChecker $sslChecker){
@@ -103,11 +121,19 @@ class System {
             $signatureId = $this->handleSignature($certificate);
             $certificateObj["signature_type"]= $signatureId;
 
+            
+
             if($exist){  
                 $this->db->updateCertificateBySerialNumber($certificateObj['serial_number'], $certificateObj);
+
+                // handle SANs
+                $sans = $this->getSubjectAlternativeNames($certificate);
+                $this->handleSANs($sans, $exist['id']);
             }
             else {
-                $this->db->insertCertificate($certificateObj);
+                $id = $this->db->insertCertificate($certificateObj);
+                $sans = $this->getSubjectAlternativeNames($certificate);
+                $this->handleSANs($sans, $id);
             }
 
             

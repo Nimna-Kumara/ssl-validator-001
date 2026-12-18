@@ -146,6 +146,41 @@ class CRUD {
         return $result ?: null;
     }
 
+
+    public function findSANByCertIdAndName(int $certificateId, string $san): ?array
+    {
+        $sql = "SELECT * FROM subject_alternative_names
+                WHERE certificate_id = :certificate_id
+                AND san = :san
+                LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+
+        $stmt->execute([
+            ':certificate_id' => $certificateId,
+            ':san' => $san
+        ]);
+
+        $result = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $result ?: null;
+    }
+
+
+    public function insertSAN(int $certificateId, string $san): bool
+    {
+        $sql = "INSERT INTO subject_alternative_names
+                (certificate_id, san)
+                VALUES (:certificate_id, :san)";
+
+        $stmt = $this->db->prepare($sql);
+
+        return $stmt->execute([
+            ':certificate_id' => $certificateId,
+            ':san' => $san
+        ]);
+    }
+
 }
 
 ?>
