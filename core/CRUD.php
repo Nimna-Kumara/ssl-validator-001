@@ -52,16 +52,15 @@ class CRUD {
 
     function insertCertificate(array $certificate): int{
         $sql = "INSERT INTO certificates
-                (serialNumberHex, subject_id, issuer_id, version, not_before, not_after)
+                (serial_number, signature_type, subject_id, issuer_id, version, not_before, not_after)
                 VALUES
-                (:serialNumberHex, :subject_id, :issuer_id, :version, :not_before, :not_after)";
+                (:serial_number, :signature_type, :subject_id, :issuer_id, :version, :not_before, :not_after)";
 
         $stmt = $this->db->prepare($sql);
 
-        print_r($certificate);
-
         $stmt->execute([
-            ':serialNumberHex' => $certificate['serialNumberHex'],
+            ':serial_number' => $certificate['serial_number'],
+            ':signature_type' => $certificate['signature_type'],
             ':subject_id'      => $certificate['subject_id'],
             ':issuer_id'       => $certificate['issuer_id'],
             ':version'         => $certificate['version'],
@@ -73,15 +72,15 @@ class CRUD {
     }
 
 
-    function findCertificateBySerialNumber(string $serialNumberHex): ?array{
+    function findCertificateBySerialNumber(string $serial_number): ?array{
         $sql = "SELECT * FROM certificates
-                WHERE serialNumberHex = :serialNumberHex
+                WHERE serial_number = :serial_number
                 LIMIT 1";
 
         $stmt = $this->db->prepare($sql);
 
         $stmt->execute([
-            ':serialNumberHex' => $serialNumberHex
+            ':serial_number' => $serial_number
         ]);
 
         $certificate = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -89,25 +88,62 @@ class CRUD {
         return $certificate ?: null;
     }
 
-    function updateCertificateBySerialNumber(string $serialNumberHex, array $certificate): bool{
+    function updateCertificateBySerialNumber(string $serial_number, array $certificate): bool{
         $sql = "UPDATE certificates SET
+                    signature_type = :signature_type,
                     subject_id = :subject_id,
                     issuer_id = :issuer_id,
                     version = :version,
                     not_before = :not_before,
                     not_after = :not_after
-                WHERE serialNumberHex = :serialNumberHex";
+                WHERE serial_number = :serial_number";
+
 
         $stmt = $this->db->prepare($sql);
 
         return $stmt->execute([
+            ':signature_type'      => $certificate['signature_type'],
             ':subject_id'      => $certificate['subject_id'],
             ':issuer_id'       => $certificate['issuer_id'],
             ':version'         => $certificate['version'],
             ':not_before'      => $certificate['not_before'],
             ':not_after'       => $certificate['not_after'],
-            ':serialNumberHex' => $serialNumberHex
+            ':serial_number' => $serial_number
         ]);
+    }
+
+
+    public function insertSignatureType(array $signature): int
+{
+        $sql = "INSERT INTO signature_type (nid, short_name, long_name) VALUES (:nid, :short_name, :long_name)";
+
+        $stmt = $this->db->prepare($sql);
+
+        return $stmt->execute([
+            ':nid' => $signature['nid'],
+            ':short_name' => $signature['short_name'],
+            ':long_name' => $signature['long_name']
+        ]);
+
+        return $this->db->lastInsertId();
+    }
+
+
+    public function findSignatureTypeByNID(string $nid): ?array
+    {
+        $sql = "SELECT * FROM signature_type
+                WHERE nid = :nid
+                LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+
+        $stmt->execute([
+            ':nid' => $nid
+        ]);
+
+        $result = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $result ?: null;
     }
 
 }

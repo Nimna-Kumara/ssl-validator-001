@@ -1,4 +1,11 @@
 <?php
-require_once __DIR__ . '/core/App.php';
-echo '<pre>';
-print_r((new App())->checkAllDomains());
+
+$cssPath = __DIR__ . '/views/css/header.css';
+
+echo "Expected path: " . $cssPath . "<br>";
+
+if (file_exists($cssPath)) {
+    echo "CSS file exists!";
+} else {
+    echo "CSS file NOT found!";
+}

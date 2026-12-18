@@ -26,7 +26,7 @@ class SSLChecker {
         ]);
 
         // 2. Establish SSL connection
-        $socket = stream_socket_client(
+        $socket = @stream_socket_client(
             "ssl://{$this->domain}:443",
             $errno,
             $errstr,
@@ -35,8 +35,9 @@ class SSLChecker {
             $context
         );
 
-        if (!$socket) {
-        throw new RuntimeException("Connection failed: $errstr ($errno)");
+
+        if ($socket === false) {
+            throw new RuntimeException("Connection failed for {$this->domain}: {$errstr} ({$errno})");
         }
 
         // 3. Get all SSL context parameters
@@ -73,19 +74,25 @@ class SSLChecker {
         foreach($peerCertificateChain as $cert){
             $info = openssl_x509_parse($cert);
             $subject = [];
-            $subject['country'] = $info['subject']['C'];
-            $subject['organization'] = $info['subject']['O'];
+            $subject['country'] = $info['subject']['C'] ?? null;
+            $subject['organization'] = $info['subject']['O'] ?? null;
             $subject['commonName'] = $info['subject']['CN'];
             $subjects[] = $subject;
         }
         return $subjects;
     }
 
-    
-    public function mannageCertificate(array $domain){
+    public function getSginature(array $certificate): array {
 
+        $signature = [];
 
-    } 
+        $signature['nid'] = $certificate['signatureTypeNID'];
+        $signature['short_name'] = $certificate['signatureTypeSN'];
+        $signature['long_name'] = $certificate['signatureTypeLN'];
+
+        return $signature;
+    }
+
 
 }
 

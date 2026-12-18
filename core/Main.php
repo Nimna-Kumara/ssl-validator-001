@@ -38,7 +38,7 @@ class System {
         }
 
         return [
-            'serialNumberHex' => $certInfo['serialNumberHex'] ?? null,
+            'serial_number' => $certInfo['serialNumber'] ?? null,
 
             'subject_id' => $subject['id'] ?? null,
 
@@ -69,17 +69,48 @@ class System {
         }
     }
 
+
+    public function handleSignature(array $certificate): int{
+        $exist = $this->db->findSignatureTypeByNID($certificate['signatureTypeNID']);
+        if(!$exist){
+            $signature = [];
+
+            $signature['nid'] = $certificate['signatureTypeNID'];
+            $signature['short_name'] = $certificate['signatureTypeSN'];
+            $signature['long_name'] = $certificate['signatureTypeLN'];
+
+            $id = $this->db->insertSignatureType($signature);     
+
+            return $id;
+        }
+
+        return $exist["id"];
+            
+    }
+
+
+    public function handleSANs(){
+        
+    }
+
     public function handleCertificate(SSLChecker $sslChecker){
         $certificateChain = $sslChecker->getCertificateChain();
         foreach($certificateChain as $certificate){
-            $exist = $this->db->findCertificateBySerialNumber($certificate['serialNumberHex']);
+            $exist = $this->db->findCertificateBySerialNumber($certificate['serialNumber']);
             $certificateObj = $this->prepareCertificateData($certificate);
+
+            // handle signature
+            $signatureId = $this->handleSignature($certificate);
+            $certificateObj["signature_type"]= $signatureId;
+
             if($exist){  
-                $this->db->updateCertificateBySerialNumber($certificateObj['serialNumberHex'], $certificateObj);
+                $this->db->updateCertificateBySerialNumber($certificateObj['serial_number'], $certificateObj);
             }
             else {
                 $this->db->insertCertificate($certificateObj);
             }
+
+            
         } 
     }
 
@@ -88,12 +119,23 @@ class System {
         $domains = $this->db->getAllDomains();
 
         foreach($domains as $domain){
-            $sslChecker = new SSLChecker($domain);
-            $this->handleSubject($sslChecker);
-            $this->handleCertificate($sslChecker);
 
+            try {
+                $sslChecker = new SSLChecker($domain);
+                $this->handleSubject($sslChecker);
+                $this->handleCertificate($sslChecker);
+                //[TODO]: Hanle SANs
+            } catch (Throwable $e) {
+
+                error_log(
+                    "Failed to refresh {$domain}: " . $e->getMessage()
+                );
+
+            continue;
+    }
+
+            
         }
-        print_r($domains);
     }
 
 }
