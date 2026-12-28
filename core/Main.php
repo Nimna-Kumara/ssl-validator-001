@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/CRUD.php';
 require_once __DIR__ . '/SSLChecker.php';
+date_default_timezone_set('Asia/Colombo');
 
 class System {
 
@@ -111,7 +112,7 @@ class System {
         }
     }
 
-    public function handleCertificate(SSLChecker $sslChecker){
+    public function handleCertificate(SSLChecker $sslChecker): int{
         $certificateChain = $sslChecker->getCertificateChain();
         foreach($certificateChain as $certificate){
             $exist = $this->db->findCertificateBySerialNumber($certificate['serialNumber']);
@@ -129,15 +130,104 @@ class System {
                 // handle SANs
                 $sans = $this->getSubjectAlternativeNames($certificate);
                 $this->handleSANs($sans, $exist['id']);
+
+                return $exist['id'];
             }
             else {
                 $id = $this->db->insertCertificate($certificateObj);
                 $sans = $this->getSubjectAlternativeNames($certificate);
                 $this->handleSANs($sans, $id);
+
+                return $id;
             }
 
             
         } 
+    }
+
+
+    public function getRecords(): array {
+
+        $records = [];
+
+        $active_domains = $this->db->getActiveDomains();
+
+        $today = new DateTime('today');
+
+        foreach($active_domains as $domain){
+
+            $certificate = null;
+
+            if (!empty($domain['certificate_id'])) {
+            $certificate = $this->db->getCertificateById($domain['certificate_id']);
+            }
+
+            // Default values
+            $subject_name = null;
+            $not_before = null;
+            $not_after = null;
+            $validity = 'Unknown';
+            $duration = null;
+
+            if ($certificate) {
+
+            // Get subject common name
+            $subject_name = $this->db->getSubjectCommonNameById($certificate['subject_id']);
+
+            $not_before = $certificate['not_before'];
+            $not_after = $certificate['not_after'];
+
+            // Convert certificate dates into DateTime objects
+            $start_date = new DateTime($not_before);
+            $expiry_date = new DateTime($not_after);
+
+            // Determine certificate validity
+                if ($start_date > $today) {
+
+                    $validity = 'Not Yet';
+
+                    $interval = $today->diff($start_date);
+
+                    $duration = $interval->days . ' days';
+
+                } elseif ($expiry_date < $today) {
+
+                    $validity = 'Expired';
+
+                    $interval = $expiry_date->diff($today);
+
+                    $duration = $interval->days . ' days ago';
+
+                } elseif ($expiry_date > $today) {
+
+                    $validity = 'OK';
+
+                    $interval = $today->diff($expiry_date);
+
+                    $duration = $interval->days . ' days remaining';
+                }
+
+                
+            } else {
+                $validity = 'Error';
+            }
+
+            // Construct record
+            $records[] = [
+                'id' => $domain['id'],
+                'is_error' => (bool) $domain['is_error'],
+                'last_successful_check_at' => $domain['last_successful_check_at'],
+                'domain' => $domain['domain'],
+                'subject' => $subject_name,
+                'not_before' => $not_before,
+                'not_after' => $not_after,
+                'validity' => $validity,
+                'duration' => $duration
+            ];
+
+        }
+
+        return $records;
     }
 
     public function refreshDB(){
@@ -149,10 +239,12 @@ class System {
             try {
                 $sslChecker = new SSLChecker($domain);
                 $this->handleSubject($sslChecker);
-                $this->handleCertificate($sslChecker);
-                //[TODO]: Hanle SANs
-            } catch (Throwable $e) {
+                $certId = $this->handleCertificate($sslChecker);
 
+                $this->db->updateDomainCertificate($domain, $certId, date('Y-m-d H:i:s'), false);
+                
+            } catch (Throwable $e) {
+                $this->db->setIsErrorByDomain($domain, true);
                 error_log(
                     "Failed to refresh {$domain}: " . $e->getMessage()
                 );

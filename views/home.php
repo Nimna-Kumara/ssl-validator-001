@@ -6,14 +6,14 @@
     <title>Home</title>
 
     <link rel="stylesheet" href="/ssl-checker-001/views/css/header.css">
+    <link rel="stylesheet" href="/ssl-checker-001/views/css/table.css">
 </head>
 <body>
 
     <?php include 'header.php'; ?>
 
     <main>
-        <h1>Welcome to Home</h1>
-
+        <?php include __DIR__ . '/table.php'; ?>
         
     </main>
 

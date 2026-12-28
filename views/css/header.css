@@ -13,7 +13,7 @@
     --link-color: #6b7280;
     --link-hover-color: #111827;
     --link-hover-bg: #f3f4f6;
-    --link-active-color: #4f46e5;
+    --link-active-color: #0BDA51;
     --link-active-bg: #eef2ff;
 
     --radius: 8px;
@@ -43,7 +43,7 @@
     padding: 0 20px;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    /*justify-content: space-between;*/
 }
 
 /* ===== Brand ===== */
@@ -68,6 +68,10 @@
 }
 
 /* ===== Navbar ===== */
+.navbar {
+    margin-left: auto;
+}
+
 .nav-list {
     display: flex;
     /* horizontal */

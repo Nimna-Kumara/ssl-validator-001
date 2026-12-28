@@ -181,6 +181,76 @@ class CRUD {
         ]);
     }
 
+
+    public function updateDomainCertificate(
+    string $domain,
+    ?int $certificateId,
+    string $lastSuccessfulCheckAt,
+    bool $isError
+    ): bool {
+
+        $sql = "UPDATE domains
+                SET certificate_id = :certificate_id,
+                    last_successful_check_at = :last_successful_check_at,
+                    is_error = :is_error
+                WHERE domain = :domain";
+
+        $stmt = $this->db->prepare($sql);
+
+        return $stmt->execute([
+            ':certificate_id' => $certificateId,
+            ':last_successful_check_at' => $lastSuccessfulCheckAt,
+            ':is_error' => (int) $isError,
+            ':domain' => $domain
+        ]);
+    }
+
+
+    public function setIsErrorByDomain(string $domain, bool $isError): bool{
+         $sql = "UPDATE domains
+                SET is_error = :is_error
+                WHERE domain = :domain";
+
+        $stmt = $this->db->prepare($sql);
+
+        return $stmt->execute([
+            ':is_error' => (int) $isError,
+            ':domain' => $domain
+        ]);
+    }
+
+
+    function getActiveDomains(): ?array
+    {
+        try {
+            $stmt = $this->db->prepare("SELECT * FROM domains WHERE is_active = :active");
+            $stmt->execute([':active' => 1]);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
+            error_log('getActiveDomains failed: ' . $e->getMessage());
+            return null;
+        }
+    }
+
+
+    function getCertificateById(int $id): ?array
+    {
+        $stmt = $this->db->prepare("SELECT * FROM certificates WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+        $result = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $result === false ? null : $result;
+    }
+
+
+    function getSubjectCommonNameById(int $id): ?string
+    {
+        $stmt = $this->db->prepare("SELECT common_name FROM subjects WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+        $result = $stmt->fetchColumn();
+        return $result === false ? null : $result;
+    }
+    
+
 }
 
 ?>
