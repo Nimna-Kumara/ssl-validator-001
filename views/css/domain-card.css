@@ -1,0 +1,107 @@
+.domain-card {
+    width: 360px;
+    max-width: calc(100vw - 32px);
+    box-sizing: border-box;
+    padding: 20px;
+    background: #fff;
+    border: none;
+    border-radius: 14px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18);
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #111;
+}
+
+.domain-card::backdrop {
+    background: rgba(20, 15, 50, 0.4);
+}
+
+.domain-card__title {
+    margin: 0 0 16px;
+    padding: 10px 12px;
+    background: #008A00;
+    border-radius: 8px;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.domain-card h3 {
+    margin: 0;
+    padding-top: 12px;
+    border-top: 1px solid #eee;
+    color: #008A00;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.domain-card__list {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    gap: 6px 12px;
+    margin: 0;
+    padding: 8px 0 12px;
+}
+
+/* the status row has no heading, so it gets its own divider */
+.domain-card__list:last-of-type {
+    padding-top: 12px;
+    border-top: 1px solid #eee;
+}
+
+.domain-card__list dt {
+    color: #666;
+}
+
+.domain-card__list dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.domain-card__actions {
+    margin-top: 4px;
+}
+
+.domain-card__close {
+    width: 100%;
+    padding: 9px;
+    background: #D5E8D4;
+    border: 1px solid #82B366;
+    border-radius: 8px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.domain-card__close:hover {
+    filter: brightness(0.96);
+}
+
+.domain-card .ssl-badge {
+    display: inline-block;
+    padding: 1px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.domain-card .ssl-badge--ok {
+    background: #32CD32;
+    color: #10240f;
+}
+
+.domain-card .ssl-badge--expired,
+.domain-card .ssl-badge--error {
+    background: #F7022A;
+    color: #fff;
+}
+
+.domain-card .ssl-badge--not-yet {
+    background: #FFF700;
+    color: #222;
+}

@@ -230,6 +230,66 @@ class System {
         return $records;
     }
 
+
+    public function getDomainData(int $id) {
+
+        $domain = $this->db->getDomainById($id);
+        $domain_name = $domain['domain'];
+
+        $common_name = null;
+        $organization = null;
+        $sans = null;
+        $issuer_common_name = null;
+        $issuer_organization = null;
+        $status = "Error";
+        $start_ts = null;
+        $expiry_ts = null;
+
+        
+        if ($domain['certificate_id']) {
+
+            $certificate = $this->db->getCertificateById($domain['certificate_id']);
+
+            $subject = $this->db->getSubjectById($certificate['subject_id']);
+            $common_name = $subject['common_name'];
+            $organization = $subject['organization'];
+            $sans = $this->db->getSANsByCertificateId($certificate['id']);
+
+            $issuer = $this->db->getSubjectById($certificate['issuer_id']);
+            $issuer_common_name = $issuer['common_name'];
+            $issuer_organization = $issuer['organization'];
+
+            $start_date  = $certificate['not_before'];
+            $expiry_date = $certificate['not_after'];
+
+            $toTimestamp = static function ($value): int {
+                return is_numeric($value) ? (int) $value : (new DateTimeImmutable($value, new DateTimeZone('UTC')))->getTimestamp();
+            };
+
+            $start_d  = $toTimestamp($start_date);
+            $expiry_d = $toTimestamp($expiry_date);
+
+            $now = time();
+            $status = $now < $start_d ? 'Not Yet' : ($now > $expiry_d ? 'Expired' : 'OK');
+
+            $start_ts  = gmdate('Y-m-d H:i:s', $toTimestamp($start_date));
+            $expiry_ts = gmdate('Y-m-d H:i:s', $toTimestamp($expiry_date));
+        }
+
+        return [
+            "domain" => $domain_name,
+            "common_name" => $common_name,
+            "organization" => $organization,
+            "sans" => $sans,
+            "issuer_common_name" => $issuer_common_name,
+            "issuer_organization" => $issuer_organization,
+            "status" => $status,
+            'not_before'         => $start_ts,
+            'not_after'          => $expiry_ts,
+        ];
+
+    }
+
     public function refreshDB(){
 
         $domains = $this->db->getAllDomains();

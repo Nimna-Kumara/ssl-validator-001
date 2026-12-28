@@ -24,6 +24,35 @@ try {
         exit;
     }
 
+        // GET core/apiv1.php?action=record&id=18  -> data for domain-card.php
+    if ($method === 'GET' && ($_GET['action'] ?? '') === 'record') {
+
+        $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1]
+        ]);
+
+        if (!$id) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Invalid id.']);
+            exit;
+        }
+
+        $data = $app->getDomainData($id);
+
+        if (!$data) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'Record not found.']);
+            exit;
+        }
+
+        echo json_encode([
+            'success' => true,
+            'data'    => $data
+        ], JSON_INVALID_UTF8_SUBSTITUTE);
+
+        exit;
+    }
+
     // POST core/api.php  (action=refresh)  -> Refresh button in header.php
     if ($method === 'POST' && ($_POST['action'] ?? '') === 'refresh') {
         $ok = $app->refreshDB() !== false;
@@ -37,7 +66,12 @@ try {
 } catch (\Throwable $e) {
     error_log('Unhandled: ' . $e->getMessage());
     http_response_code(500);
-    echo json_encode(['ok' => false, 'message' => $e->getMessage()]);
+    echo json_encode([
+        'ok'      => false,
+        'message' => $e->getMessage(),
+        'file'    => $e->getFile(),
+        'line'    => $e->getLine()
+    ]);
 }
 
 ?>

@@ -16,23 +16,11 @@
     </table>
 </div>
 
-<dialog id="ssl-dialog" class="ssl-dialog">
-    <h2 id="ssl-dialog-title"></h2>
-    <dl id="ssl-dialog-body"></dl>
-    <form method="dialog">
-        <button type="submit">Close</button>
-    </form>
-</dialog>
-
 <script>
 (() => {
     const LIST_URL   = '/ssl-checker-001/core/apiv1.php?action=records';
-    const RECORD_URL = '/ssl-checker-001/core/apiv1.php?action=record&id=';
 
     const tbody  = document.getElementById('ssl-rows');
-    const dialog = document.getElementById('ssl-dialog');
-    const title  = document.getElementById('ssl-dialog-title');
-    const body   = document.getElementById('ssl-dialog-body');
 
     // The API sends certificate dates in UTC
     const parseUtc = (value) => new Date(value.replace(' ', 'T') + 'Z');
@@ -97,9 +85,9 @@
             cell(badge(r.is_error ? 'Error' : r.validity)),
             cell(formatDuration(r.not_after))
         );
-        tr.addEventListener('click', () => openRecord(r.id));
+        tr.addEventListener('click', () => openDomainCard(r.id));
         tr.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') openRecord(r.id);
+            if (e.key === 'Enter') openDomainCard(r.id);
         });
         return tr;
     }
@@ -112,36 +100,6 @@
             tbody.replaceChildren(...rows.map(buildRow));
         } catch (err) {
             message(`Could not load records: ${err.message}`);
-        }
-    }
-
-    let latestRequest = 0;
-
-    async function openRecord(id) {
-        const request = ++latestRequest;
-        title.textContent = 'Loading...';
-        body.replaceChildren();
-        if (!dialog.open) dialog.showModal();
-
-        try {
-            const data = await getData(RECORD_URL + encodeURIComponent(id));
-            if (request !== latestRequest) return; // a newer row was clicked
-            const record = Array.isArray(data) ? data[0] : data;
-            if (!record) throw new Error('Record not found');
-
-            title.textContent = record.domain;
-            for (const [key, value] of Object.entries(record)) {
-                const dt = document.createElement('dt');
-                const dd = document.createElement('dd');
-                dt.textContent = key.replace(/_/g, ' ');
-                dd.textContent = ['not_before', 'not_after'].includes(key)
-                    ? formatDate(value)
-                    : value ?? '-';
-                body.append(dt, dd);
-            }
-        } catch (err) {
-            if (request !== latestRequest) return;
-            title.textContent = `Could not load record: ${err.message}`;
         }
     }
 

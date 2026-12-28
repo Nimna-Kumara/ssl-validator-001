@@ -249,6 +249,29 @@ class CRUD {
         $result = $stmt->fetchColumn();
         return $result === false ? null : $result;
     }
+
+    function getSubjectById(int $id): ?array
+    {
+        $stmt = $this->db->prepare("SELECT * FROM subjects WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+        $result = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $result === false ? null : $result;
+    }
+
+    function getDomainById(int $id): ?array
+    {
+        $stmt = $this->db->prepare("SELECT * FROM domains WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+        $result = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $result === false ? null : $result;
+    }
+
+    function getSANsByCertificateId(int $certificateId): array
+    {
+        $stmt = $this->db->prepare("SELECT san FROM subject_alternative_names WHERE certificate_id = :cid");
+        $stmt->execute([':cid' => $certificateId]);
+        return $stmt->fetchAll(PDO::FETCH_COLUMN);
+    }
     
 
 }

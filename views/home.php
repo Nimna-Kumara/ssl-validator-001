@@ -7,6 +7,7 @@
 
     <link rel="stylesheet" href="/ssl-checker-001/views/css/header.css">
     <link rel="stylesheet" href="/ssl-checker-001/views/css/table.css">
+    <link rel="stylesheet" href="/ssl-checker-001/views/css/domain-card.css">
 </head>
 <body>
 
@@ -14,6 +15,7 @@
 
     <main>
         <?php include __DIR__ . '/table.php'; ?>
+        <?php include __DIR__ . '/domain-card.php'; ?>
         
     </main>
 
