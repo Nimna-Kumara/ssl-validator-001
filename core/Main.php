@@ -168,6 +168,7 @@ class System {
             $not_after = null;
             $validity = 'Unknown';
             $duration = null;
+            $port = $domain['port'];
 
             if ($certificate) {
 
@@ -218,6 +219,7 @@ class System {
                 'is_error' => (bool) $domain['is_error'],
                 'last_successful_check_at' => $domain['last_successful_check_at'],
                 'domain' => $domain['domain'],
+                'port' => $domain['port'],
                 'subject' => $subject_name,
                 'not_before' => $not_before,
                 'not_after' => $not_after,
@@ -301,12 +303,12 @@ class System {
                 $this->handleSubject($sslChecker);
                 $certId = $this->handleCertificate($sslChecker);
 
-                $this->db->updateDomainCertificate($domain, $certId, date('Y-m-d H:i:s'), false);
+                $this->db->updateDomainCertificate($domain['domain'], $certId, date('Y-m-d H:i:s'), false);
                 
             } catch (Throwable $e) {
-                $this->db->setIsErrorByDomain($domain, true);
+                $this->db->setIsErrorByDomain($domain['domain'], true);
                 error_log(
-                    "Failed to refresh {$domain}: " . $e->getMessage()
+                    "Failed to refresh {$domain['domain']}: " . $e->getMessage()
                 );
 
             continue;

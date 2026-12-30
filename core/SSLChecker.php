@@ -2,11 +2,13 @@
 
 class SSLChecker {
 
-    private string $domain;
+    private array $domain;
     private array $params;
 
-    public function __construct(string $domain = "sci.pdn.ac.lk"){
+    public function __construct(array $domain){
         $this->domain = $domain;
+        $this->domain_name = $domain['domain'];
+        $this->domain_port = $domain['port'];
         $this->params = $this->getParams($this->domain);
     }
 
@@ -21,13 +23,13 @@ class SSLChecker {
                 'verify_peer_name' => false,
 
                 'SNI_enabled' => true,
-                'peer_name' => $this->domain
+                'peer_name' => $this->domain_name
             ]
         ]);
 
         // 2. Establish SSL connection
         $socket = @stream_socket_client(
-            "ssl://{$this->domain}:443",
+            "ssl://{$this->domain_name}:{$this->domain_port}",
             $errno,
             $errstr,
             30,
@@ -37,7 +39,7 @@ class SSLChecker {
 
 
         if ($socket === false) {
-            throw new RuntimeException("Connection failed for {$this->domain}: {$errstr} ({$errno})");
+            throw new RuntimeException("Connection failed for {$this->domain['domain']}: {$errstr} ({$errno})");
         }
 
         // 3. Get all SSL context parameters
@@ -50,14 +52,14 @@ class SSLChecker {
 
 
     public function getServerCertificate(): array{
-        $peerCertificate = $this->params['options']['ssl']['peer_certificate'];
+        $peerCertificate = $this->params['options']['ssl']['peer_certificate'] ?? [];;
         $serverCertificate = openssl_x509_parse($peerCertificate);
         return $serverCertificate;
     }
 
 
     public function getCertificateChain(): array {
-        $peerCertificateChain = $this->params['options']['ssl']['peer_certificate_chain'];
+        $peerCertificateChain = $this->params['options']['ssl']['peer_certificate_chain'] ?? [];;
         $certificateChain = [];
 
         foreach($peerCertificateChain as $cert){
@@ -68,7 +70,7 @@ class SSLChecker {
     }
 
     public function getSubjects(){
-        $peerCertificateChain = $this->params['options']['ssl']['peer_certificate_chain'];
+        $peerCertificateChain = $this->params['options']['ssl']['peer_certificate_chain'] ?? [];
         $subjects = [];
 
         foreach($peerCertificateChain as $cert){

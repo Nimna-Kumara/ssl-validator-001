@@ -14,8 +14,8 @@ class CRUD {
        /** All active domains, A to Z. */
     public function getAllDomains(): array
     {
-        $stmt = $this->db->query('SELECT domain FROM domains WHERE is_active = 1 ORDER BY domain ASC');
-        return $stmt->fetchAll(PDO::FETCH_COLUMN);
+        $stmt = $this->db->query('SELECT * FROM domains WHERE is_active = 1 ORDER BY domain ASC');
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function getAllSubjects(){

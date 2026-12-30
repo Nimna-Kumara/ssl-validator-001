@@ -3,6 +3,7 @@
         <thead>
             <tr>
                 <th>Domain</th>
+                <th>Port</th>
                 <th>Subject</th>
                 <th>Not Before</th>
                 <th>Not After</th>
@@ -79,6 +80,7 @@
         tr.tabIndex = 0;
         tr.append(
             cell(r.domain),
+            cell(r.port),
             cell(r.subject || '-'),
             cell(formatDate(r.not_before)),
             cell(formatDate(r.not_after)),

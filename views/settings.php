@@ -18,7 +18,23 @@ if (is_file($mainPhp)) {
 
 require_once dirname(__DIR__) . '/core/App.php';
 
+//const DOMAIN_PATTERN = '/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i';
+
 const DOMAIN_PATTERN = '/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i';
+
+function isValidPort(string $port): bool {
+    return filter_var($port, FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 1, 'max_range' => 65535],
+    ]) !== false;
+}
+
+function isValidEntry(string $entry): bool {
+    $parts = explode(':', $entry);
+    if (count($parts) > 2 || !preg_match(DOMAIN_PATTERN, $parts[0])) return false;
+    return count($parts) === 1 || isValidPort($parts[1]);
+}
+
+/* ---------- AJAX actions (Edit / Delete / Add / Refresh) ---------- */
 
 /* ---------- AJAX actions (Edit / Delete / Add / Refresh) ---------- */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
@@ -39,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     try {
         switch ($action) {
             case 'edit':
-                if (!preg_match(DOMAIN_PATTERN, $old) || !preg_match(DOMAIN_PATTERN, $domain)) {
+                if (!isValidEntry($old) || !isValidEntry($domain)) {
                     $respond(false, 'Invalid domain name.');
                 }
                 if (!function_exists('editDomain')) $respond(false, 'editDomain() is not defined.');
@@ -47,15 +63,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 break;
 
             case 'delete':
-                if (!preg_match(DOMAIN_PATTERN, $domain)) $respond(false, 'Invalid domain name.');
+                if (!isValidEntry($domain)) $respond(false, 'Invalid domain name.');
                 if (!function_exists('deleteDomain')) $respond(false, 'deleteDomain() is not defined.');
                 $respond(deleteDomain($domain) !== false, 'Domain deleted.');
                 break;
 
             case 'add':
+                $port = trim($_POST['port'] ?? '');
                 if (!preg_match(DOMAIN_PATTERN, $domain)) $respond(false, 'Invalid domain name.');
+                if (!isValidPort($port)) $respond(false, 'Invalid port.');
                 if (!function_exists('addNewDomain')) $respond(false, 'addNewDomain() is not defined.');
-                $respond(addNewDomain($domain) !== false, 'Domain added.');
+                $respond(addNewDomain($domain, $port) !== false, 'Domain added.');
                 break;
 
             case 'refresh':
@@ -79,6 +97,7 @@ try {
     $domains = (new App())->getDomains();
 } catch (Throwable $e) {
     $loadError = $e->getMessage();
+    echo $e->getMessage();
 }
 
 
@@ -373,6 +392,7 @@ try {
                 <button type="button" class="btn btn-add" id="addNewBtn">Add new</button>
                 <div class="add-fields" id="addFields">
                     <input type="text" id="newDomainInput" placeholder="e.g. eng.pdn.ac.lk" autocomplete="off" spellcheck="false">
+                    <input type="text" id="newPortInput" placeholder="e.g. 443" autocomplete="off" spellcheck="false">
                     <button type="button" class="btn btn-lime" id="applyBtn">Apply</button>
                     <button type="button" class="btn btn-lime" id="cancelAddBtn">Cancel</button>
                 </div>
@@ -397,6 +417,17 @@ try {
     <script>
         const DOMAIN_RE = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i;
 
+        //const isValidPort = p => /^\d{1,5}$/.test(p) && +p >= 1 && +p <= 65535;
+
+        const isValidPort = p => /^\d{1,5}$/.test(p) && +p >= 1 && +p <= 65535;
+
+        // accepts "example.com" or "example.com:443"
+        function isValidEntry(entry) {
+            const parts = entry.split(':');
+            if (parts.length > 2) return false;
+            return DOMAIN_RE.test(parts[0]) && (parts.length === 1 || isValidPort(parts[1]));
+        }
+
         const state = {
             domains: <?= json_encode(array_values($domains), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
             selected: null,
@@ -408,6 +439,7 @@ try {
         const listEl = $('domainList'), displayEl = $('domainDisplay');
         const editBtn = $('editBtn'), deleteSaveBtn = $('deleteSaveBtn');
         const addFields = $('addFields'), newInput = $('newDomainInput');
+        const portInput = $('newPortInput');
 
         /* ---------- Helpers ---------- */
         let toastTimer;
@@ -504,7 +536,7 @@ try {
             const oldName = state.selected;
             const newName = input.value.trim().toLowerCase();
 
-            if (!DOMAIN_RE.test(newName)) {
+            if (!isValidEntry(newName)) {
                 showAlert('Please enter a valid domain name.', 'error');
                 return;
             }
@@ -574,44 +606,51 @@ try {
 
         function closeAdd() {
             newInput.value = '';
+            portInput.value = '';
             addFields.classList.remove('open');
         }
         $('cancelAddBtn').addEventListener('click', closeAdd);
 
-        async function applyAdd() {
-            const name = newInput.value.trim().toLowerCase();
-            if (!DOMAIN_RE.test(name)) {
-                showAlert('Please enter a valid domain name.', 'error');
-                return;
-            }
-            if (state.domains.includes(name)) {
-                showAlert('That domain already exists.', 'error');
-                return;
-            }
-            $('applyBtn').disabled = true;
+    async function applyAdd() {
+        const name = newInput.value.trim().toLowerCase();
+        const port = portInput.value.trim() || '443'; // default if left empty
 
-            try {
-                const r = await post({ action: 'add', domain: name });
-                if (r.ok) {
-                    state.domains.push(name);
-                    state.selected = name;
-                    state.editing = false;
-                    closeAdd();
-                    render();
-                    listEl.lastElementChild && listEl.lastElementChild.scrollIntoView({ block: 'nearest' });
-                    showAlert('Domain added successfully.', 'success');
-                } else {
-                    showAlert(r.message || 'Could not add the domain.', 'error');
-                }
-            } catch (e) {
-                showAlert('Network error, please try again.', 'error');
-            } finally {
-                $('applyBtn').disabled = false;
-            }  
+        if (!DOMAIN_RE.test(name)) {
+            showAlert('Please enter a valid domain name.', 'error');
+            return;
+        }
+        if (!isValidPort(port)) {
+            showAlert('Port must be between 1 and 65535.', 'error');
+            return;
+        }
+        const entry = `${name}:${Number(port)}`;
+        if (state.domains.includes(entry)) {
+            showAlert('That domain and port already exist.', 'error');
+            return;
         }
 
-        $('applyBtn').addEventListener('click', applyAdd);
-        newInput.addEventListener('keydown', e => { if (e.key === 'Enter') applyAdd(); });
+        $('applyBtn').disabled = true;
+        const r = await post({ action: 'add', domain: name, port });
+        $('applyBtn').disabled = false;
+
+        if (r.ok) {
+            state.domains.push(entry);
+            state.selected = entry;
+            state.editing = false;
+            closeAdd();
+            render();
+            listEl.lastElementChild?.scrollIntoView({ block: 'nearest' });
+            showAlert('Domain added successfully.', 'success');
+        } else {
+            showAlert(r.message || 'Could not add the domain.', 'error');
+        }
+    }
+
+    $('applyBtn').addEventListener('click', applyAdd);
+    [newInput, portInput].forEach(el =>
+        el.addEventListener('keydown', e => { if (e.key === 'Enter') applyAdd(); })
+    );
+
 
         /* ---------- Header buttons ---------- */
         $('refreshBtn').addEventListener('click', async () => {

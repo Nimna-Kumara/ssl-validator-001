@@ -22,7 +22,7 @@ class App
      * @throws InvalidArgumentException  invalid domain name
      * @throws RuntimeException          domain already exists
      */
-    public function addDomain(string $domain): bool
+    public function addDomain(string $domain, string $port): bool
     {
         $domain = strtolower(trim($domain));
 
@@ -43,29 +43,29 @@ class App
         }
 
         try {
-    $this->db->beginTransaction();
+            $this->db->beginTransaction();
 
-    $insert = $this->db->prepare('INSERT INTO domains (domain) VALUES (?)');
-    $insert->execute([$domain]);
-    $domId = (int) $this->db->lastInsertId();
+            $insert = $this->db->prepare('INSERT INTO domains (domain, port) VALUES (?, ?)');
+            $insert->execute([$domain, $port]);
+            $domId = (int) $this->db->lastInsertId();
 
-    // empty placeholder row in records; filled in on the next refresh
-    $record = $this->db->prepare('INSERT INTO records (dom_id) VALUES (?)');
-    $record->execute([$domId]);
+            // empty placeholder row in records; filled in on the next refresh
+            $record = $this->db->prepare('INSERT INTO records (dom_id) VALUES (?)');
+            $record->execute([$domId]);
 
-    $this->db->commit();
-    return true;
+            $this->db->commit();
+            return true;
 
-} catch (PDOException $e) {
-    if ($this->db->inTransaction()) {
-        $this->db->rollBack();
-    }
-    // 1062 = duplicate entry
-    if (($e->errorInfo[1] ?? null) === 1062) {
-        throw new RuntimeException('Domain already exists.');
-    }
-    throw $e;
-}
+        } catch (PDOException $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            // 1062 = duplicate entry
+            if (($e->errorInfo[1] ?? null) === 1062) {
+                throw new RuntimeException('Domain already exists.');
+            }
+            throw $e;
+        }
     }
 
 
@@ -316,9 +316,9 @@ public function editDomain(string $old, string $new): bool
 /**
  * Procedural wrapper so settings.php can keep calling addNewDomain($domain).
  */
-function addNewDomain(string $domain): bool
+function addNewDomain(string $domain, $port): bool
 {
-    return (new App())->addDomain($domain);
+    return (new App())->addDomain($domain, $port);
 }
 
 function refresh_records(): bool
