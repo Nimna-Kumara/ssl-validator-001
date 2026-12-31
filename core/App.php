@@ -76,8 +76,8 @@ class App
     /** All active domains, A to Z. */
     public function getDomains(): array
     {
-        $stmt = $this->db->query('SELECT domain FROM domains WHERE is_active = 1 ORDER BY domain ASC');
-        return $stmt->fetchAll(PDO::FETCH_COLUMN);
+        $stmt = $this->db->query('SELECT domain, port FROM domains WHERE is_active = 1 ORDER BY domain ASC');
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
 
@@ -275,39 +275,43 @@ public function deleteDomain(string $domain): bool
 }
 
 /** Rename an active domain in the domains table. */
-public function editDomain(string $old, string $new): bool
-{
-    $old = strtolower(trim($old));
-    $new = strtolower(trim($new));
+    public function editDomain(string $old, string $new, int $newPort, int $oldPort): bool
+    {
+        $old = strtolower(trim($old));
+        $new = strtolower(trim($new));
 
-    if (!preg_match(self::DOMAIN_PATTERN, $new)) {
-        throw new InvalidArgumentException('Invalid domain name.');
-    }
-
-    if ($old === $new) {
-        return true;   // nothing to change
-    }
-
-    try {
-        $stmt = $this->db->prepare(
-            'UPDATE domains SET domain = ? WHERE domain = ? AND is_active = 1'
-        );
-        $stmt->execute([$new, $old]);
-    } catch (PDOException $e) {
-        // 1062 = the new name is already used by another row
-        if (($e->errorInfo[1] ?? null) === 1062) {
-            throw new RuntimeException('That domain already exists.');
+        if (!preg_match(self::DOMAIN_PATTERN, $new)) {
+            throw new InvalidArgumentException('Invalid domain name.');
         }
-        throw $e;
+
+        if ($newPort < 1 || $newPort > 65535) {
+            throw new InvalidArgumentException('Invalid port.');
+        }
+
+        if ($old === $new && $oldPort === $newPort) {
+            return true;   // nothing to change
+        }
+
+        try {
+            $stmt = $this->db->prepare(
+                'UPDATE domains SET domain = ?, port = ?
+                WHERE domain = ? AND port = ? AND is_active = 1'
+            );
+            $stmt->execute([$new, $newPort, $old, $oldPort]);
+        } catch (PDOException $e) {
+            // 1062 = this domain and port are already used by another row
+            if (($e->errorInfo[1] ?? null) === 1062) {
+                throw new RuntimeException('That domain and port already exist.');
+            }
+            throw $e;
+        }
+
+        if ($stmt->rowCount() === 0) {
+            throw new RuntimeException('Domain not found.');
+        }
+
+        return true;
     }
-
-    if ($stmt->rowCount() === 0) {
-        throw new RuntimeException('Domain not found.');
-    }
-
-    return true;
-}
-
 
 
 
@@ -332,7 +336,7 @@ function deleteDomain(string $domain): bool
     return (new App())->deleteDomain($domain);
 }
 
-function editDomain(string $old, string $new): bool
+function editDomain(string $old, string $domain, int $port, int $oldPort): bool
 {
-    return (new App())->editDomain($old, $new);
+    return (new App())->editDomain($old, $domain, $port, $oldPort);
 }

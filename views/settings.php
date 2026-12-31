@@ -55,11 +55,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     try {
         switch ($action) {
             case 'edit':
-                if (!isValidEntry($old) || !isValidEntry($domain)) {
-                    $respond(false, 'Invalid domain name.');
-                }
+                $port    = trim($_POST['port'] ?? '');
+                $oldPort = trim($_POST['oldPort'] ?? '');
+                if (!preg_match(DOMAIN_PATTERN, $old) || !preg_match(DOMAIN_PATTERN, $domain)) $respond(false, 'Invalid domain name.');
+                if (!isValidPort($port) || !isValidPort($oldPort)) $respond(false, 'Invalid port.');
                 if (!function_exists('editDomain')) $respond(false, 'editDomain() is not defined.');
-                $respond(editDomain($old, $domain) !== false, 'Domain updated.');
+                $respond(editDomain($old, $domain, $port, $oldPort) !== false, 'Domain updated.');
                 break;
 
             case 'delete':
@@ -382,6 +383,8 @@ try {
             <div class="card detail-card">
                 <div class="detail-label">Selected domain</div>
                 <div class="domain-display" id="domainDisplay"></div>
+                <div class="detail-label">Port</div>
+                <div class="domain-display" id="portDisplay"></div>
                 <div class="action-row">
                     <button type="button" class="btn btn-edit" id="editBtn">Edit</button>
                     <button type="button" class="btn btn-delete" id="deleteSaveBtn">Delete</button>
@@ -427,19 +430,28 @@ try {
             if (parts.length > 2) return false;
             return DOMAIN_RE.test(parts[0]) && (parts.length === 1 || isValidPort(parts[1]));
         }
+        
+        const toEntry = d => {
+            if (typeof d === 'string') {
+                const [domain, port = '443'] = d.split(':');
+                return { domain, port };
+            }
+            return { domain: d.domain, port: String(d.port ?? '443') };
+        };
+        const labelOf = e => `${e.domain}:${e.port}`;
 
         const state = {
-            domains: <?= json_encode(array_values($domains), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+            domains: (<?= json_encode(array_values($domains), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>).map(toEntry),
             selected: null,
             editing: false
         };
-        state.selected = state.domains.length ? state.domains[0] : null;
+        state.selected = state.domains[0] ?? null;
 
         const $ = id => document.getElementById(id);
         const listEl = $('domainList'), displayEl = $('domainDisplay');
         const editBtn = $('editBtn'), deleteSaveBtn = $('deleteSaveBtn');
         const addFields = $('addFields'), newInput = $('newDomainInput');
-        const portInput = $('newPortInput');
+        const portInput = $('newPortInput'), displayPort = $('portDisplay');
 
         /* ---------- Helpers ---------- */
         let toastTimer;
@@ -473,8 +485,9 @@ try {
                 return;
             }
             state.domains.forEach(d => {
+                //const name = nameOf(d);
                 const li = document.createElement('li');
-                li.textContent = d;
+                li.textContent = d.domain;
                 if (d === state.selected) li.classList.add('selected');
                 li.addEventListener('click', () => {
                     state.selected = d;
@@ -485,40 +498,42 @@ try {
             });
         }
 
+        function makeInput(id, value) {
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.id = id;
+            input.value = value;
+            input.spellcheck = false;
+            input.addEventListener('keydown', e => {
+                if (e.key === 'Enter') saveEdit();
+                if (e.key === 'Escape') { state.editing = false; render(); }
+            });
+            return input;
+        }
+
         function renderDetail() {
-            const has = state.selected !== null;
+            const sel = state.selected;
+            const has = sel !== null;
             displayEl.innerHTML = '';
+            displayPort.innerHTML = '';
 
             if (!has) {
                 displayEl.textContent = 'No domain selected';
             } else if (state.editing) {
-                const input = document.createElement('input');
-                input.type = 'text';
-                input.id = 'editInput';
-                input.value = state.selected;
-                input.spellcheck = false;
-                input.addEventListener('keydown', e => {
-                    if (e.key === 'Enter') saveEdit();
-                    if (e.key === 'Escape') { state.editing = false; render(); }
-                });
-                displayEl.appendChild(input);
-                input.focus();
-                input.select();
+                const domainInput = makeInput('editInput', sel.domain);
+                displayEl.appendChild(domainInput);
+                displayPort.appendChild(makeInput('editPortInput', sel.port));
+                domainInput.focus();
+                domainInput.select();
             } else {
-                displayEl.textContent = state.selected;
+                displayEl.textContent = sel.domain;
+                displayPort.textContent = sel.port;
             }
 
             editBtn.disabled = !has || state.editing;
             deleteSaveBtn.disabled = !has;
-
-            // Delete <-> Save
-            if (state.editing) {
-                deleteSaveBtn.textContent = 'Save';
-                deleteSaveBtn.className = 'btn btn-save';
-            } else {
-                deleteSaveBtn.textContent = 'Delete';
-                deleteSaveBtn.className = 'btn btn-delete';
-            }
+            deleteSaveBtn.textContent = state.editing ? 'Save' : 'Delete';
+            deleteSaveBtn.className = state.editing ? 'btn btn-save' : 'btn btn-delete';
         }
 
         function render() { renderList(); renderDetail(); }
@@ -531,31 +546,27 @@ try {
         });
 
         async function saveEdit() {
-            const input = $('editInput');
-            if (!input) return;
-            const oldName = state.selected;
-            const newName = input.value.trim().toLowerCase();
+            const old = state.selected;
+            const domain = $('editInput').value.trim().toLowerCase();
+            let port = $('editPortInput').value.trim();
 
-            if (!isValidEntry(newName)) {
-                showAlert('Please enter a valid domain name.', 'error');
-                return;
-            }
-            if (newName === oldName) {
+            if (!DOMAIN_RE.test(domain)) return showAlert('Please enter a valid domain name.', 'error');
+            if (!isValidPort(port)) return showAlert('Port must be between 1 and 65535.', 'error');
+            port = String(Number(port));
+
+            if (domain === old.domain && port === old.port) {
                 state.editing = false;
                 render();
-                showAlert('No changes to save.', 'info');
-                return;
+                return showAlert('No changes to save.', 'info');
             }
-            if (state.domains.includes(newName)) {
-                showAlert('That domain already exists.', 'error');
-                return;
+            if (state.domains.some(e => e !== old && e.domain === domain && e.port === port)) {
+                return showAlert('That domain and port already exist.', 'error');
             }
 
             deleteSaveBtn.disabled = true;
-            const r = await post({ action: 'edit', old: oldName, domain: newName });
+            const r = await post({ action: 'edit', old: old.domain, oldPort: old.port, domain, port });
             if (r.ok) {
-                state.domains[state.domains.indexOf(oldName)] = newName;
-                state.selected = newName;
+                Object.assign(old, { domain, port });
                 state.editing = false;
                 render();
                 showAlert('Domain updated successfully.', 'success');
@@ -572,7 +583,7 @@ try {
         deleteSaveBtn.addEventListener('click', () => {
             if (state.editing) { saveEdit(); return; }
             if (state.selected === null) return;
-            $('deleteTarget').textContent = state.selected;
+            $('deleteTarget').textContent = labelOf(state.selected);
             overlay.classList.add('open');
         });
 
@@ -583,7 +594,7 @@ try {
         $('deleteConfirmBtn').addEventListener('click', async () => {
             const target = state.selected;
             closeDeleteModal();
-            const r = await post({ action: 'delete', domain: target });
+            const r = await post({ action: 'delete', domain: target.domain, port: target.port });
             if (r.ok) {
                 const i = state.domains.indexOf(target);
                 state.domains.splice(i, 1);
@@ -623,8 +634,8 @@ try {
             showAlert('Port must be between 1 and 65535.', 'error');
             return;
         }
-        const entry = `${name}:${Number(port)}`;
-        if (state.domains.includes(entry)) {
+        const entry = { domain: name, port: String(Number(port)) };
+        if (state.domains.some(e => labelOf(e) === labelOf(entry))) {
             showAlert('That domain and port already exist.', 'error');
             return;
         }
